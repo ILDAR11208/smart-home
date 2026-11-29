@@ -2,19 +2,26 @@
 #include "temperature_sensor.hpp"
 #include "motion_sensor.hpp"
 #include "passive_display.hpp"
-#include "smart_hub.hpp"
 #include "energy_cost.hpp"
-#include "smart_math.hpp"
-#include "device_utils.hpp"
-#include "device_group.hpp"
+#include "smart_analytics.hpp"
 
-#include <iomanip>
+#include <algorithm>
+#include <array>
 #include <iostream>
+#include <iterator>
+#include <list>
+#include <map>
 #include <memory>
+#include <ranges>
+#include <span>
 #include <string>
+#include <variant>
 #include <vector>
 
 #ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #endif
 
@@ -28,7 +35,7 @@ int main() {
 
     std::cout << std::boolalpha;
     std::cout << "==================================================================" << std::endl;
-    std::cout << "       ЛАБОРАТОРНАЯ РАБОТА № 6: СТАТИЧЕСКИЙ ПОЛИМОРФИЗМ (C++20)   " << std::endl;
+    std::cout << " ЛАБОРАТОРНАЯ РАБОТА № 7: КОНТЕЙНЕРЫ, АЛГОРИТМЫ И ЛЯМБДЫ (C++20)  " << std::endl;
     std::cout << "==================================================================" << std::endl;
 
     auto livingRoom = std::make_shared<Room>("Гостиная");
@@ -36,137 +43,219 @@ int main() {
     auto hallway = std::make_shared<Room>("Прихожая");
 
     // =========================================================================
-    // 1. ПЕРЕГРУЗКА ФУНКЦИЙ И МЕТОДОВ
+    // 1. КОНТЕЙНЕРЫ STL: vector (иерархия), array, list, map, span
     // =========================================================================
-    std::cout << "\n=== 1. ПЕРЕГРУЗКА ФУНКЦИЙ И МЕТОДОВ ===" << std::endl;
+    std::cout << "\n=== 1. КОНТЕЙНЕРЫ STL ===" << std::endl;
 
-    DeviceRegistry registry;
-    registry.push_back(std::make_unique<TemperatureSensor>("Термометр-Зал", livingRoom, 22.8, "SN-T-100"));
-    registry.push_back(std::make_unique<MotionSensor>("Радар-Прихожая", hallway, 7));
-    registry.push_back(std::make_unique<PassiveDisplay>("Табло-Кухня", kitchen, "Тариф: День"));
+    // 1.1. std::vector<std::unique_ptr<BaseDevice>> — хранение базового и производных типов
+    std::vector<std::unique_ptr<BaseDevice>> devices;
+    devices.push_back(std::make_unique<TemperatureSensor>("Термометр-Зал", livingRoom, 22.5, "SN-T-101"));
+    devices.push_back(std::make_unique<MotionSensor>("Радар-Прихожая", hallway, 8));
+    devices.push_back(std::make_unique<PassiveDisplay>("Табло-Кухня", kitchen, "Режим: Стандарт"));
+    devices.push_back(std::make_unique<TemperatureSensor>("Термометр-Кухня", kitchen, 24.1, "SN-T-102"));
 
-    const int targetId = registry[1]->GetId();
+    std::cout << "Устройства в std::vector<std::unique_ptr<BaseDevice>>:\n";
+    std::ranges::for_each(devices, [](const auto& dev) {
+        std::cout << "  " << *dev << "\n";
+    });
 
-    // Компилятор при компиляции выбирает перегрузку по типу второго аргумента
-    const BaseDevice* byName = FindDevice(registry, "Термометр-Зал");
-    const BaseDevice* byId = FindDevice(registry, targetId);
+    // 1.2. std::array — фиксированный набор тарифов по зонам
+    std::cout << "\nТарифы (std::array<EnergyCost, 3>): Eco = " << DailyTariff(TariffZone::Eco)
+              << ", Standard = " << DailyTariff(TariffZone::Standard)
+              << ", Comfort = " << DailyTariff(TariffZone::Comfort) << "\n";
 
-    std::cout << "Поиск FindDevice(registry, \"Термометр-Зал\") [версия string_view]:\n  -> "
-              << (byName ? byName->Describe() : "Не найдено") << std::endl;
-    std::cout << "Поиск FindDevice(registry, " << targetId << ") [версия int]:\n  -> "
-              << (byId ? byId->Describe() : "Не найдено") << std::endl;
+    // 1.3. std::list — очередь команд, где часты вставки/удаления в середине и поиск
+    std::list<std::string> commandQueue{ "SYNC_TIME", "CALIBRATE_ALL", "PING_TEST", "NIGHT_LOCK" };
+    auto queuePos = std::ranges::find(commandQueue, std::string{ "PING_TEST" });
+    if (queuePos != commandQueue.end()) {
+        commandQueue.insert(queuePos, "CHECK_BATTERY"); // вставка в середину без сдвига остальных узлов
+        commandQueue.erase(queuePos);                   // удаление найденного элемента
+    }
+    commandQueue.sort(); // собственный метод сортировки списка
 
-    // Перегрузка метода RaiseAlarm в классе SmartHub
-    SmartHub hub("Центральный хаб", std::make_unique<StandardSecurityPolicy>());
-    hub.RaiseAlarm("Окно кухни", 2);
-    if (byId) {
-        hub.RaiseAlarm(*byId, 4);
+    // 1.4. std::map — упорядоченный справочник расходов по комнатам
+    std::map<std::string, EnergyCost> roomBills{
+        { "Гостиная", EnergyCost{ 140, 20 } },
+        { "Кухня", EnergyCost{ 215, 0 } }
+    };
+    roomBills["Прихожая"] += EnergyCost{ 35, 50 }; // создаётся 0 и добавляется 35,50
+
+    std::cout << "\nРасходы по комнатам (std::map, по алфавиту):\n";
+    for (const auto& [room, cost] : roomBills) {
+        std::cout << "  " << room << ": " << cost << "\n";
+    }
+    std::cout << "Есть ли запись для 'Кухня' (contains): " << roomBills.contains("Кухня") << "\n";
+
+    // =========================================================================
+    // 2. АЛГОРИТМЫ И ПРЕДСТАВЛЕНИЯ (std::ranges, std::views) + std::span
+    // =========================================================================
+    std::cout << "\n=== 2. АЛГОРИТМЫ, ПРЕДСТАВЛЕНИЯ И std::span ===" << std::endl;
+
+    // 2.1. Сортировка и поиск по иерархии устройств
+    std::ranges::sort(devices, [](const auto& left, const auto& right) {
+        return left->GetName() < right->GetName();
+    });
+    auto foundDev = std::ranges::find_if(devices, [](const auto& dev) {
+        return dev->GetName().starts_with("Радар");
+    });
+    if (foundDev != devices.end()) {
+        std::cout << "find_if (имя на 'Радар'): " << **foundDev << "\n";
+    }
+
+    // 2.2. События энергопотребления и тревог
+    std::vector<DeviceEvent> events{
+        { "Гостиная", "Кондиционер", 1200, 1, true },
+        { "Кухня", "Электроплита", 2100, 4, false },
+        { "Прихожая", "Радар-Вход", 15, 5, false },
+        { "Гостиная", "Термометр-Зал", 5, 0, true },
+        { "Кухня", "Вытяжка", 420, 2, false }
+    };
+
+    // min_element и max_element
+    auto minPower = std::ranges::min_element(events, [](const DeviceEvent& a, const DeviceEvent& b) {
+        return a.powerWatts < b.powerWatts;
+    });
+    auto maxPower = std::ranges::max_element(events, [](const DeviceEvent& a, const DeviceEvent& b) {
+        return a.powerWatts < b.powerWatts;
+    });
+    std::cout << "min_element (мин. мощность): " << minPower->deviceName << " (" << minPower->powerWatts << " Вт)\n";
+    std::cout << "max_element (макс. мощность): " << maxPower->deviceName << " (" << maxPower->powerWatts << " Вт)\n";
+
+    // any_of
+    const bool hasCritical = std::ranges::any_of(events, [](const DeviceEvent& ev) {
+        return ev.alertLevel >= 4;
+    });
+    std::cout << "any_of (тревога >= 4): " << hasCritical << "\n";
+
+    // copy и copy_if
+    std::vector<DeviceEvent> archive;
+    std::ranges::copy(events, std::back_inserter(archive));
+
+    std::vector<DeviceEvent> unacknowledged;
+    std::ranges::copy_if(events, std::back_inserter(unacknowledged), [](const DeviceEvent& ev) {
+        return ev.alertLevel > 0 && !ev.acknowledged;
+    });
+    std::cout << "copy (архив): " << archive.size() << ", copy_if (неподтверждённые тревоги): " << unacknowledged.size() << "\n";
+
+    // std::views::filter | std::views::transform (ленивый просмотр без копирования)
+    auto isCritical = [](const DeviceEvent& ev) { return ev.alertLevel >= 2 && !ev.acknowledged; };
+    auto formatAlert = [](const DeviceEvent& ev) { return ev.roomName + " -> " + ev.deviceName; };
+
+    std::cout << "views::filter | views::transform (активные тревоги >= 2): ";
+    for (const auto& label : events | std::views::filter(isCritical) | std::views::transform(formatAlert)) {
+        std::cout << "[" << label << "] ";
+    }
+    std::cout << "\n";
+
+    // std::transform + std::span
+    std::vector<EnergyCost> eventCosts;
+    std::ranges::transform(events, std::back_inserter(eventCosts), [](const DeviceEvent& ev) {
+        // Условный расчёт стоимости за 10 часов работы (1 кВт = 6 руб.)
+        return EnergyCost{ (ev.powerWatts * 6) / 100, (ev.powerWatts * 6) % 100 };
+    });
+    std::cout << "std::span по всему vector: " << TotalEnergyCost(eventCosts)
+              << ", по первым 2 элементам: " << TotalEnergyCost(std::span{ eventCosts }.first(2))
+              << ", по std::array тарифов: " << TotalEnergyCost(ZONE_TARIFFS) << "\n";
+
+    // std::remove + erase и std::remove_if + erase
+    std::vector<std::string> batch{ "PING_TEST", "DIAGNOSTIC", "PING_TEST", "REBOOT" };
+    auto remBatch = std::ranges::remove(batch, std::string{ "PING_TEST" });
+    batch.erase(remBatch.begin(), remBatch.end());
+
+    auto remEvents = std::ranges::remove_if(events, [](const DeviceEvent& ev) { return ev.acknowledged; });
+    events.erase(remEvents.begin(), remEvents.end());
+    std::cout << "После remove_if + erase (осталось неподтверждённых событий): " << events.size() << "\n";
+
+    // =========================================================================
+    // 3. std::variant И std::visit
+    // =========================================================================
+    std::cout << "\n=== 3. std::variant И std::visit ===" << std::endl;
+    std::vector<AutomationAction> actions{
+        PushAlert{ "+7-999-123-45-67", "Обнаружено движение в прихожей" },
+        SirenAlarm{ 105, 30 },
+        PowerCutoff{ "Кухня-Силовая", EnergyCost{ 45, 50 } }
+    };
+
+    for (const AutomationAction& act : actions) {
+        std::visit(Overloaded{
+            [](const PushAlert& push) {
+                std::cout << "  [Push] -> " << push.phone << ": " << push.message << "\n";
+            },
+            [](const SirenAlarm& siren) {
+                std::cout << "  [Сирена] -> " << siren.volumeDb << " дБ на " << siren.durationSec << " сек.\n";
+            },
+            [](const PowerCutoff& cutoff) {
+                std::cout << "  [Отключение линии] -> '" << cutoff.zoneName
+                          << "', экономия " << cutoff.savedPerDay << "/сутки\n";
+            }
+        }, act);
+    }
+    if (const auto* sirenPtr = std::get_if<SirenAlarm>(&actions[1])) {
+        std::cout << "Проверка std::get_if<SirenAlarm>: громкость = " << sirenPtr->volumeDb << " дБ\n";
     }
 
     // =========================================================================
-    // 2. ПЕРЕГРУЗКА ОПЕРАТОРОВ (EnergyCost И TemperatureSensor)
+    // 4. ЗАХВАТ ПЕРЕМЕННЫХ В ЛЯМБДЕ (по значению, по ссылке, [this])
     // =========================================================================
-    std::cout << "\n=== 2. ПЕРЕГРУЗКА ОПЕРАТОРОВ ===" << std::endl;
+    std::cout << "\n=== 4. ЗАХВАТ ПЕРЕМЕННЫХ ([limit], [&limit], [this]) ===" << std::endl;
+    int wattLimit = 100;
+    auto byValue = [wattLimit](const DeviceEvent& ev) {
+        return ev.powerWatts > wattLimit;
+    };
+    auto byReference = [&wattLimit](const DeviceEvent& ev) {
+        return ev.powerWatts > wattLimit;
+    };
+    wattLimit = 1000; // меняем переменную ПОСЛЕ создания обеих лямбд
 
-    const EnergyCost dailyTariff{ 18, 50 }; // 18 руб. 50 коп. в сутки
-    const EnergyCost baseFee{ 120, 0 };    // 120 руб. 00 коп. базовая плата
+    std::cout << "По значению [wattLimit] (зафиксировано 100 Вт):  "
+              << std::ranges::count_if(archive, byValue) << " событий\n";
+    std::cout << "По ссылке [&wattLimit] (видит новое 1000 Вт): "
+              << std::ranges::count_if(archive, byReference) << " событий\n";
 
-    // Арифметические операторы (+, *, симметричное умножение int * EnergyCost) и составные (+=, *=)
-    EnergyCost monthlyBill = dailyTariff * 30 + baseFee;
-    monthlyBill += EnergyCost{ 0, 75 };
-
-    EnergyCost tripledDaily = 3 * dailyTariff;
-    tripledDaily *= 2;
-
-    std::cout << "Тариф в сутки:                  " << dailyTariff << std::endl;
-    std::cout << "Базовая плата:                  " << baseFee << std::endl;
-    std::cout << "Счёт за 30 дней + доп. 75 коп.: " << monthlyBill << std::endl;
-    std::cout << "(3 * тариф) * 2:                " << tripledDaily << std::endl;
-
-    // Операторы сравнения (сгенерированы через operator<=> = default)
-    std::cout << "dailyTariff < baseFee:          " << (dailyTariff < baseFee) << std::endl;
-    std::cout << "dailyTariff == EnergyCost{18,50}: " << (dailyTariff == EnergyCost{ 18, 50 }) << std::endl;
-    std::cout << "monthlyBill > baseFee:          " << (monthlyBill > baseFee) << std::endl;
-    std::cout << "dailyTariff != baseFee:         " << (dailyTariff != baseFee) << std::endl;
-
-    // Оператор сравнения == (и автоматический !=) для класса иерархии TemperatureSensor
-    TemperatureSensor sensorCopyA("Термометр-1 (запись А)", livingRoom, 21.5, "SN-777");
-    TemperatureSensor sensorCopyB("Термометр-1 (запись Б)", kitchen, 24.0, "SN-777");
-    TemperatureSensor anotherSensor("Термометр-2", hallway, 21.5, "SN-888");
-
-    std::cout << "\nСравнение TemperatureSensor по серийному номеру:" << std::endl;
-    std::cout << "  sensorCopyA == sensorCopyB (одинаковый S/N): " << (sensorCopyA == sensorCopyB) << std::endl;
-    std::cout << "  sensorCopyA != anotherSensor (разный S/N):   " << (sensorCopyA != anotherSensor) << std::endl;
+    AutomationMonitor monitor(300);
+    std::cout << "Захват [this] в AutomationMonitor (порог " << monitor.GetWattLimit() << " Вт): "
+              << monitor.CountHighLoadEvents(archive) << " событий\n";
 
     // =========================================================================
-    // 3. ДРУЖЕСТВЕННЫЕ ФУНКЦИИ И ОПЕРАТОР ВЫВОДА operator<<
+    // 5. std::function В ПОЛЕ КЛАССА (СМЕНА ПОВЕДЕНИЯ ЛЯМБДОЙ)
     // =========================================================================
-    std::cout << "\n=== 3. ДРУЖЕСТВЕННЫЕ ФУНКЦИИ И ВЫВОД В ПОТОК operator<< ===" << std::endl;
-    std::cout << "Вывод EnergyCost через friend operator<< (доступ к закрытому m_kopecks): "
-              << monthlyBill << std::endl;
+    std::cout << "\n=== 5. std::function В ПОЛЕ КЛАССА ===" << std::endl;
+    TariffCalculator calc{ [](int kwh) { return EnergyCost{ 6, 0 } * kwh; } };
+    std::cout << "Дневной тариф (15 кВт*ч):  " << calc.CalculateForKwh(15) << "\n";
 
-    std::cout << "Вывод иерархии BaseDevice через operator<< (статический оператор + позднее связывание Describe()):\n";
-    for (const auto& device : registry) {
-        std::cout << "  " << *device << std::endl;
-    }
-
-    // =========================================================================
-    // 4. ШАБЛОННАЯ ФУНКЦИЯ И КОНЦЕПТ Numeric
-    // =========================================================================
-    std::cout << "\n=== 4. ШАБЛОННАЯ ФУНКЦИЯ С КОНЦЕПТОМ Numeric ===" << std::endl;
-    const int activeSensors = 3;
-    const int totalSensors = 4;
-    const double usedPowerKw = 2.25;
-    const double maxPowerKw = 5.0;
-
-    std::cout << "Доля активных датчиков (CalcLoadPercent<int>):    "
-              << CalcLoadPercent(activeSensors, totalSensors) << " %" << std::endl;
-    std::cout << "Загрузка электросети (CalcLoadPercent<double>):   "
-              << CalcLoadPercent(usedPowerKw, maxPowerKw) << " %" << std::endl;
-
-    // Закомментированные вызовы с недопустимыми типами (отклоняются концептом Numeric при компиляции):
-    // CalcLoadPercent(std::string("3"), std::string("12")); // error C7602: связанные ограничения не соблюдаются
-    // CalcLoadPercent(dailyTariff, baseFee);                // error C7602: EnergyCost не удовлетворяет концепту Numeric
+    // Заменяем поведение на льготное (3 руб/кВт*ч, но не дороже 50 руб.)
+    calc.SetRule([](int kwh) {
+        return std::min(EnergyCost{ 3, 0 } * kwh, EnergyCost{ 50, 0 });
+    });
+    std::cout << "Льготный тариф (15 кВт*ч): " << calc.CalculateForKwh(15) << "\n";
+    std::cout << "Льготный тариф (30 кВт*ч): " << calc.CalculateForKwh(30) << "\n";
 
     // =========================================================================
-    // 5. ШАБЛОННЫЙ КЛАСС DeviceGroup<T> С КОНЦЕПТОМ std::derived_from
+    // 6. ОБОБЩЁННАЯ ЛЯМБДА (auto / шаблонная C++20)
     // =========================================================================
-    std::cout << "\n=== 5. ШАБЛОННЫЙ КЛАСС DeviceGroup<T> ===" << std::endl;
+    std::cout << "\n=== 6. ОБОБЩЁННАЯ ЛЯМБДА ===" << std::endl;
+    auto printContainer = [](std::string_view label, const auto& container) {
+        std::cout << "  " << label << ": ";
+        std::ranges::for_each(container, [](const auto& item) {
+            std::cout << "[" << item << "] ";
+        });
+        std::cout << "\n";
+    };
 
-    // Инстанцирование 1: группа только термометров (DeviceGroup<TemperatureSensor>)
-    DeviceGroup<TemperatureSensor> tempGroup("Климат-контроль");
-    tempGroup.Add(std::make_unique<TemperatureSensor>("Термо-Спальня", livingRoom, 21.0, "SN-T-201"));
-    tempGroup.Add(std::make_unique<TemperatureSensor>("Термо-Кухня", kitchen, 24.5, "SN-T-202"));
-    tempGroup[1].TurnOff(); // Выключаем второй термометр через operator[]
+    printContainer("std::list<std::string> (очередь)", commandQueue);
+    printContainer("std::vector<EnergyCost> (тарифы)", eventCosts);
+    printContainer("std::vector<std::string> (после remove)", batch);
 
-    std::cout << "Группа '" << tempGroup.GetGroupName() << "': активно "
-              << tempGroup.CountActive() << " из " << tempGroup.Size() << std::endl;
-    // Прямой доступ к методу TemperatureSensor::GetTemperature() без dynamic_cast!
-    std::cout << "  Температура первого датчика напрямую (без приведения типов): "
-              << tempGroup[0].GetTemperature() << " C" << std::endl;
-    tempGroup.BroadcastCommand("SYNC_CALIBRATION");
-
-    // Инстанцирование 2: общая группа управляемых устройств (DeviceGroup<IControllable>)
-    DeviceGroup<IControllable> allControllable("Все управляемые устройства");
-    allControllable.Add(std::make_unique<MotionSensor>("Радар-Вход", hallway, 9));
-
-    std::cout << "\nДо MergeFrom: '" << allControllable.GetGroupName() << "' = "
-              << allControllable.Size() << ", '" << tempGroup.GetGroupName() << "' = "
-              << tempGroup.Size() << std::endl;
-
-    // Вызов шаблонного метода MergeFrom<TemperatureSensor>
-    allControllable.MergeFrom(tempGroup);
-
-    std::cout << "После MergeFrom: '" << allControllable.GetGroupName() << "' = "
-              << allControllable.Size() << ", '" << tempGroup.GetGroupName() << "' = "
-              << tempGroup.Size() << std::endl;
-    std::cout << "  Активных в общей группе: " << allControllable.CountActive()
-              << " из " << allControllable.Size() << std::endl;
-    allControllable.BroadcastCommand("CHECK_STATUS");
-
-    // Закомментированные недопустимые случаи (отклоняются концептом при компиляции):
-    // DeviceGroup<PassiveDisplay> invalidGroup("Табло"); // PassiveDisplay не реализует IControllable
-    // tempGroup.MergeFrom(allControllable);              // IControllable не является наследником TemperatureSensor
+    // Обобщённая лямбда в std::visit с if constexpr (requires)
+    EnergyCost totalSaved{};
+    std::ranges::for_each(actions, [&totalSaved](const AutomationAction& act) {
+        std::visit([&totalSaved](const auto& concrete) {
+            if constexpr (requires { concrete.savedPerDay; }) {
+                totalSaved += concrete.savedPerDay;
+            }
+        }, act);
+    });
+    std::cout << "Суммарная экономия из variant (обобщённая лямбда в std::visit): " << totalSaved << "\n";
 
     return 0;
 }
