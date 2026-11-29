@@ -38,21 +38,15 @@ public:
 
     virtual ~BaseDevice() noexcept;
 
-    // Раннее связывание (невиртуальный метод):
-    // При вызове через указатель BaseDevice* выбор происходит на этапе компиляции
     [[nodiscard]] std::string GetDeviceType() const {
         return "Базовое устройство умного дома";
     }
 
-    // Позднее связывание (виртуальный метод):
-    // Выбор версии метода происходит во время выполнения через таблицу vtable
     [[nodiscard]] virtual std::string Describe() const;
 
     [[nodiscard]] virtual int GetPollInterval() const = 0;
     [[nodiscard]] virtual std::unique_ptr<BaseDevice> Clone() const = 0;
 
-    // Проверка правила предметной области: устройство должно быть в сети!
-    // Если устройство офлайн — выбрасывается исключение DeviceOfflineException.
     void Ping() const;
 
     [[nodiscard]] int GetId() const noexcept { return m_id; }
@@ -63,6 +57,14 @@ public:
     void SetOnline(bool online) noexcept { m_isOnline = online; }
     void RenameRoom(std::string_view newName);
 };
+
+/// <summary>
+/// Оператор вывода для полиморфной иерархии BaseDevice.
+/// Friend не нужен: Describe() открытый; внутри срабатывает позднее связывание.
+/// </summary>
+inline std::ostream& operator<<(std::ostream& out, const BaseDevice& device) {
+    return out << device.Describe();
+}
 
 } // namespace smarthome
 

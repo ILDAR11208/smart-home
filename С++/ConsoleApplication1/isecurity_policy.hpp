@@ -27,7 +27,7 @@ public:
         return "Стандартный режим (Дневной)";
     }
 
-    void OnAlarm(std::string_view deviceName, int severity) const override {
+    void OnAlarm(std::string_view deviceName, [[maybe_unused]] int severity) const override {
         std::cout << "  [StandardSecurity] Предупреждение от '" << deviceName 
                   << "' (уровень " << severity << "): включен свет и подан мягкий сигнал." << std::endl;
     }
@@ -42,7 +42,7 @@ public:
         return "Усиленный режим (Охрана периметра)";
     }
 
-    void OnAlarm(std::string_view deviceName, int severity) const override {
+    void OnAlarm(std::string_view deviceName, [[maybe_unused]] int severity) const override {
         std::cout << "  [StrictSecurity] ВНИМАНИЕ! ТРЕВОГА от '" << deviceName 
                   << "' (уровень " << severity << "): двери заблокированы, включена сирена, отправлен сигнал в полицию!" << std::endl;
     }
@@ -57,7 +57,7 @@ public:
         return "Ночной тихий режим (Push-уведомления)";
     }
 
-    void OnAlarm(std::string_view deviceName, int severity) const override {
+    void OnAlarm(std::string_view deviceName, [[maybe_unused]] int severity) const override {
         std::cout << "  [SilentSecurity] Беззвучное оповещение от '" << deviceName 
                   << "': пуш-уведомление отправлено на смартфон владельца." << std::endl;
     }
