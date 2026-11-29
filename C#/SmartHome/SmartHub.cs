@@ -1,21 +1,18 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
 
 namespace SmartHome;
 
 /// <summary>
 /// Главный контроллер умного дома (SmartHub).
-/// Демонстрирует:
-/// 1. Конфигурирование поведения через объект поведения (стратегию ISecurityPolicy).
-/// 2. Работу через контракт IControllable без знания классов.
-/// 3. Проверку типов во время выполнения через is и as.
+/// В ЛР 6 добавлены перегрузки методов FindDevice (по имени и по ID) и RaiseAlarm (по имени и по BaseDevice).
 /// </summary>
 public class SmartHub
 {
     public string Name { get; }
-    private ISecurityPolicy _policy; // Объект поведения
+    private ISecurityPolicy _policy;
 
-    // Статическое конфигурирование
     public SmartHub(string name, ISecurityPolicy policy)
     {
         Name = name;
@@ -23,49 +20,69 @@ public class SmartHub
         Console.WriteLine($"[SmartHub] Хаб '{Name}' запущен. Активная политика: {_policy.PolicyName}");
     }
 
-    // Динамическое конфигурирование: смена поведения во время работы
     public void SetPolicy(ISecurityPolicy newPolicy)
     {
         Console.WriteLine($"\n[SmartHub] Смена политики: '{_policy.PolicyName}' -> '{newPolicy.PolicyName}'");
         _policy = newPolicy;
     }
 
+    // Перегрузка 1: поиск устройства в списке по имени
+    public static BaseDevice? FindDevice(IEnumerable<BaseDevice> devices, string name)
+    {
+        foreach (var device in devices)
+        {
+            if (device.Name == name)
+            {
+                return device;
+            }
+        }
+        return null;
+    }
+
+    // Перегрузка 2: поиск устройства в списке по ID
+    public static BaseDevice? FindDevice(IEnumerable<BaseDevice> devices, int id)
+    {
+        foreach (var device in devices)
+        {
+            if (device.Id == id)
+            {
+                return device;
+            }
+        }
+        return null;
+    }
+
+    // Перегрузка 1: тревога по имени источника
     public void RaiseAlarm(string deviceName, int severity)
     {
-        Console.WriteLine($"[SmartHub] Событие тревоги! Передача объекту политики...");
+        Console.WriteLine("[SmartHub] Тревога (по имени)! Передача объекту политики...");
         _policy.OnAlarm(deviceName, severity);
     }
 
-    // 2. Использование интерфейса
+    // Перегрузка 2: тревога от конкретного объекта BaseDevice
+    public void RaiseAlarm(BaseDevice device, int severity)
+    {
+        Console.WriteLine($"[SmartHub] Тревога от устройства [ID {device.Id}]! Передача объекту политики...");
+        _policy.OnAlarm(device.Name, severity);
+    }
+
     public void SendEmergencyCommand(IControllable device, string command)
     {
         Console.WriteLine("  [SmartHub -> IControllable] Отправка команды через интерфейс...");
         device.ExecuteCommand(command);
     }
 
-    // 4. Проверка типа через is и as
     public void TryToggleDevice(BaseDevice device)
     {
         Console.WriteLine($"  Проверка поддержки управления для '{device.Name}'...");
-
-        // Проверка через ключевое слово is
         if (device is IControllable controllable)
         {
-            Console.WriteLine("  -> Проверка (is IControllable): True! Устройство поддерживает управление.");
-            if (controllable.IsActive)
-            {
-                controllable.TurnOff();
-            }
-            else
-            {
-                controllable.TurnOn();
-            }
+            if (controllable.IsActive) controllable.TurnOff();
+            else controllable.TurnOn();
         }
         else
         {
-            // Проверка через as
-            var maybe = device as IControllable;
-            Console.WriteLine($"  -> Проверка (device as IControllable): {(maybe is null ? "null" : "OK")}. Устройство является пассивным.");
+            Console.WriteLine("  -> Устройство является пассивным (не поддерживает IControllable).");
         }
     }
 }

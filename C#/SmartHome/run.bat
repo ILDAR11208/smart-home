@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 > nul
-app.exe
+dotnet SmartHome.dll
 echo.
 echo ==============================================
 echo Программа завершена. Окно не закроется!

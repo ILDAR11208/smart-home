@@ -5,7 +5,7 @@ namespace SmartHome;
 
 /// <summary>
 /// Термометр.
-/// Множественное наследование: BaseDevice + IControllable + IComparable.
+/// В ЛР 6 поверх Equals и GetHashCode перегружены операторы == и != (сравнение по SerialNumber).
 /// </summary>
 public class TemperatureSensor : BaseDevice, IControllable, IComparable<TemperatureSensor>
 {
@@ -35,14 +35,11 @@ public class TemperatureSensor : BaseDevice, IControllable, IComparable<Temperat
 
     public override int PollInterval => 30;
 
-    // Раннее связывание: ключевое слово new скрывает невиртуальный метод базы
     public new string GetDeviceType() => "Прецизионный термометр";
 
-    // Позднее связывание: переопределение виртуального метода
     public override string Describe() =>
         $"{base.Describe()} -> [Температура: {Temperature:F1} °C, S/N: {SerialNumber}]";
 
-    // Реализация контракта IControllable
     public void TurnOn()
     {
         IsActive = true;
@@ -60,10 +57,21 @@ public class TemperatureSensor : BaseDevice, IControllable, IComparable<Temperat
         Console.WriteLine($"  [IControllable] Термометр '{Name}' выполнил команду: {command}");
     }
 
-    // 5. Стандартный интерфейс IComparable<T>: сортировка термометров по температуре
     public int CompareTo(TemperatureSensor? other)
     {
         if (other is null) return 1;
         return Temperature.CompareTo(other.Temperature);
     }
+
+    // Переопределение Equals и GetHashCode (как в ЛР 4) + перегрузка == и != в ЛР 6
+    public override bool Equals(object? obj) =>
+        obj is TemperatureSensor other && SerialNumber == other.SerialNumber;
+
+    public override int GetHashCode() => SerialNumber.GetHashCode();
+
+    public static bool operator ==(TemperatureSensor? left, TemperatureSensor? right) =>
+        Equals(left, right);
+
+    public static bool operator !=(TemperatureSensor? left, TemperatureSensor? right) =>
+        !Equals(left, right);
 }
