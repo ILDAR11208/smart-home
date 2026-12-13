@@ -75,11 +75,11 @@
 <polyline points="614.0,347.7 605.0,352.0 614.0,356.3" fill="none" stroke="#1f2937" stroke-width="1.5"/>
 <rect x="699.4" y="327.0" width="61.2" height="18.0" fill="#ffffff" rx="2"/>
 <text x="730.0" y="340.0" text-anchor="middle" class="edge-lbl">«extend»</text>
-<polygon points="695,412 948,412 960,424 960,460 695,460" fill="#fffbeb" stroke="#b45309" stroke-width="1.2"/>
-<polyline points="948,412 948,424 960,424" fill="none" stroke="#b45309" stroke-width="1.2"/>
-<text x="705" y="432.0" class="note-txt">condition: {датчик не ответил на опрос}</text>
-<text x="705" y="447.0" class="note-txt">extension point: опрос датчиков</text>
-<line x1="735" y1="412" x2="735" y2="352" stroke="#b45309" stroke-width="1.1" stroke-dasharray="4 4"/>
+<polygon points="755,388 1008,388 1020,400 1020,436 755,436" fill="#fffbeb" stroke="#b45309" stroke-width="1.2"/>
+<polyline points="1008,388 1008,400 1020,400" fill="none" stroke="#b45309" stroke-width="1.2"/>
+<text x="765" y="408.0" class="note-txt">condition: {датчик не ответил на опрос}</text>
+<text x="765" y="423.0" class="note-txt">extension point: опрос датчиков</text>
+<line x1="795" y1="388" x2="795" y2="352" stroke="#b45309" stroke-width="1.1" stroke-dasharray="4 4"/>
 <line x1="875" y1="528" x2="588" y2="405" stroke="#b91c1c" stroke-width="1.4" stroke-dasharray="6 4"/>
 <polyline points="598.0,404.5 588.0,405.0 594.6,412.5" fill="none" stroke="#1f2937" stroke-width="1.5"/>
 <rect x="704.4" y="465.0" width="61.2" height="18.0" fill="#ffffff" rx="2"/>

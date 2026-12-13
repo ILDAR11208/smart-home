@@ -69,9 +69,9 @@
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="note_ext1" value="condition: {датчик не ответил на опрос}&lt;br/&gt;extension point: опрос датчиков" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;size=12;fillColor=#fffbeb;strokeColor=#b45309;fontSize=11;align=left;spacingLeft=8;fontFamily=Segoe UI;" vertex="1" parent="1">
-          <mxGeometry x="695" y="412" width="265" height="48" as="geometry" />
+          <mxGeometry x="755" y="388" width="265" height="48" as="geometry" />
         </mxCell>
-        <mxCell id="note_link_1" value="" style="endArrow=none;dashed=1;dashPattern=4 4;html=1;strokeColor=#b45309;strokeWidth=1.1;exitX=0.25;exitY=0.0;exitDx=0;exitDy=0;" edge="1" parent="1" source="note_ext1" target="ext_1">
+        <mxCell id="note_link_1" value="" style="endArrow=none;dashed=1;dashPattern=4 4;html=1;strokeColor=#b45309;strokeWidth=1.1;exitX=0.15;exitY=0.0;exitDx=0;exitDy=0;" edge="1" parent="1" source="note_ext1" target="ext_1">
           <mxGeometry relative="1" as="geometry" />
         </mxCell>
         <mxCell id="ext_2" value="«extend»" style="endArrow=open;dashed=1;dashPattern=6 4;html=1;strokeColor=#b91c1c;strokeWidth=1.4;fontSize=11;labelBackgroundColor=#ffffff;exitX=0.12;exitY=0.2;exitDx=0;exitDy=0;entryX=0.93;entryY=0.76;entryDx=0;entryDy=0;" edge="1" parent="1" source="uc_emergency" target="uc_monitor">
